@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall — Duel of the Ashen Court</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, #5a2b18 0%, transparent 60%),
+      radial-gradient(900px 600px at 50% 112%, #123a3a 0%, transparent 55%),
+      linear-gradient(180deg, #1a0f0a 0%, #241209 45%, #0d1a1a 100%);
+    color: #f3e5cf;
+    overflow: hidden;
+    user-select: none;
+  }
+  #table {
+    position: relative;
+    width: min(1280px, 100vw);
+    height: min(800px, 100vh);
+    margin: 0 auto;
+    padding: 18px 34px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .felt {
+    position: absolute; inset: 12px 16px;
+    border-radius: 46% / 12%;
+    background:
+      radial-gradient(ellipse 72% 62% at 50% 50%, rgba(255,170,80,.14), transparent 70%),
+      radial-gradient(ellipse 90% 84% at 50% 50%, #3d1e10 0%, #2a130a 62%, #170a05 100%);
+    border: 3px solid rgba(255,190,110,.35);
+    box-shadow: inset 0 0 90px rgba(0,0,0,.75), 0 18px 50px rgba(0,0,0,.6);
+    pointer-events: none;
+  }
+  .side { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; }
+  .side.foe { flex-direction: row; }
+  .side.you { flex-direction: row-reverse; }
+  .portrait {
+    width: 86px; height: 86px; flex: 0 0 auto;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 44px;
+    border: 3px solid rgba(255,200,130,.65);
+    box-shadow: 0 6px 22px rgba(0,0,0,.6), inset 0 0 26px rgba(0,0,0,.55);
+  }
+  .foe .portrait { background: radial-gradient(circle at 35% 30%, #6b6f7a, #23262e 72%); }
+  .you .portrait { background: radial-gradient(circle at 35% 30%, #ffb35c, #8a3c10 74%); }
+  .plate { min-width: 300px; }
+  .you .plate { text-align: right; }
+  .name { font-size: 25px; letter-spacing: .04em; text-shadow: 0 2px 8px #000; }
+  .title-sub { font-size: 13px; font-style: italic; color: #d9b98c; margin-bottom: 6px; }
+  .bar {
+    height: 20px; border-radius: 11px; overflow: hidden;
+    background: rgba(0,0,0,.62);
+    border: 1px solid rgba(255,210,150,.45);
+    position: relative;
+  }
+  .bar > i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, #c22e1c, #f06423 55%, #ffb03a);
+    transition: width .45s ease;
+  }
+  .bar > b {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    font-size: 13px; letter-spacing: .08em; color: #fff7e8;
+    text-shadow: 0 1px 3px #000;
+  }
+  .stats { margin-top: 6px; font-size: 15px; color: #ecd9b4; display: flex; gap: 16px; }
+  .you .stats { justify-content: flex-end; }
+  .stats .shield { color: #9fd8e8; }
+  .stats .energy { color: #7fe3d0; }
+  .hand {
+    position: relative; z-index: 2;
+    display: flex; justify-content: center; align-items: flex-end;
+    min-height: 178px; margin-top: -6px;
+  }
+  .hand.foe-hand { align-items: flex-start; min-height: 128px; margin-top: 2px; }
+  .card {
+    width: 126px; height: 176px; flex: 0 0 auto;
+    margin: 0 -9px;
+    border-radius: 12px;
+    padding: 9px 10px;
+    position: relative;
+    transform-origin: 50% 130%;
+    transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+    border: 2px solid rgba(255,220,170,.75);
+    box-shadow: 0 10px 24px rgba(0,0,0,.55);
+    color: #2a1608;
+  }
+  .card .cost {
+    position: absolute; top: -11px; left: -11px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #a9f2e2, #0e7d6c 75%);
+    color: #eafffa; font-weight: bold; font-size: 18px;
+    display: grid; place-items: center;
+    border: 2px solid #d8fff4; box-shadow: 0 3px 10px rgba(0,0,0,.5);
+  }
+  .card .power {
+    position: absolute; top: -11px; right: -11px;
+    width: 34px; height: 38px;
+    background: radial-gradient(circle at 35% 28%, #ffd9a0, #c2451a 78%);
+    color: #fff6e6; font-weight: bold; font-size: 18px;
+    display: grid; place-items: center;
+    clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%);
+  }
+  .card .suit { text-align: center; font-size: 40px; line-height: 1.05; margin-top: 8px; }
+  .card .cname { text-align: center; font-size: 16.5px; font-weight: bold; line-height: 1.12; min-height: 37px; }
+  .card .ctext { text-align: center; font-size: 12.5px; line-height: 1.3; color: #4a2c14; }
+  .card .key {
+    position: absolute; bottom: 6px; right: 9px;
+    font-size: 11px; color: rgba(60,32,10,.65); font-family: monospace;
+  }
+  .suit-strike { background: linear-gradient(165deg, #f7e3c2, #e8b478 58%, #c97f3d); }
+  .suit-guard  { background: linear-gradient(165deg, #e6f0f2, #a8c8d4 58%, #6d97a8); }
+  .suit-mend   { background: linear-gradient(165deg, #fbe4e4, #efa9a9 58%, #c96a72); }
+  .suit-arcane { background: linear-gradient(165deg, #efe4fb, #c4a6e8 58%, #8a63c4); }
+  .hand.you-hand .card.playable { cursor: pointer; }
+  .hand.you-hand .card.playable:hover {
+    transform: translateY(-26px) rotate(0deg) scale(1.07) !important;
+    box-shadow: 0 22px 38px rgba(0,0,0,.65), 0 0 26px rgba(255,170,70,.55);
+    z-index: 5;
+  }
+  .hand.you-hand .card.unplayable { filter: grayscale(.55) brightness(.72); }
+  .card.back {
+    width: 84px; height: 118px; margin: 0 -16px;
+    background:
+      repeating-linear-gradient(45deg, rgba(255,190,110,.16) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg, #4a2436, #241019 70%);
+    border-color: rgba(255,200,150,.5);
+    display: grid; place-items: center;
+    font-size: 34px; color: rgba(255,205,150,.8);
+  }
+  #mid {
+    position: relative; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 8px;
+  }
+  #log {
+    width: 520px; min-height: 52px;
+    font-size: 15.5px; font-style: italic; color: #f0dcba;
+    text-shadow: 0 1px 4px #000; line-height: 1.35;
+  }
+  #round { font-size: 15px; letter-spacing: .22em; color: #d9b98c; text-transform: uppercase; }
+  #endturn {
+    font-family: inherit; font-size: 18px; letter-spacing: .05em;
+    padding: 12px 30px; border-radius: 30px; cursor: pointer;
+    color: #2a1404; font-weight: bold;
+    background: linear-gradient(180deg, #ffd9a0, #f09a3e);
+    border: 2px solid #ffe9c4;
+    box-shadow: 0 8px 22px rgba(0,0,0,.55), 0 0 18px rgba(255,160,60,.35);
+  }
+  #endturn:hover:not(:disabled) { filter: brightness(1.08); }
+  #endturn:disabled { filter: grayscale(.7) brightness(.65); cursor: default; }
+  .overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: none; place-items: center; text-align: center;
+    background: radial-gradient(ellipse 80% 70% at 50% 46%, rgba(20,8,4,.55), rgba(8,4,2,.88));
+    backdrop-filter: blur(2px);
+  }
+  .overlay.show { display: grid; }
+  .overlay h1 {
+    font-size: 76px; letter-spacing: .06em; font-variant: small-caps;
+    background: linear-gradient(180deg, #ffe9bd, #f59a3c 60%, #b34a16);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 14px rgba(0,0,0,.8));
+  }
+  .overlay h2 { font-size: 30px; font-variant: small-caps; letter-spacing: .3em; color: #e8cfa4; margin: 4px 0 18px; }
+  .overlay p { max-width: 620px; margin: 0 auto 14px; font-size: 17.5px; line-height: 1.5; color: #f3e2c6; }
+  .overlay .rules { font-size: 15px; color: #dcc096; }
+  .big-btn {
+    font-family: inherit; font-size: 22px; font-weight: bold; letter-spacing: .06em;
+    padding: 15px 46px; margin-top: 16px; border-radius: 34px; cursor: pointer;
+    color: #2a1404; background: linear-gradient(180deg, #ffe2ae, #f09a3e);
+    border: 2px solid #fff0d2; box-shadow: 0 10px 28px rgba(0,0,0,.6), 0 0 26px rgba(255,160,60,.45);
+  }
+  .big-btn:hover { filter: brightness(1.09); }
+  .float-num {
+    position: absolute; z-index: 8; font-size: 34px; font-weight: bold;
+    pointer-events: none; text-shadow: 0 2px 8px #000;
+    animation: rise 1.05s ease-out forwards;
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: translateY(8px) scale(.8); }
+    18% { opacity: 1; transform: translateY(0) scale(1.12); }
+    100% { opacity: 0; transform: translateY(-64px) scale(1); }
+  }
+  .shake { animation: shake .38s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    55% { transform: translateX(6px); }
+    80% { transform: translateX(-3px); }
+  }
+  #hint {
+    position: relative; z-index: 2; text-align: center;
+    font-size: 13.5px; color: rgba(232,207,164,.75); padding-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div id="table">
+  <div class="felt"></div>
+
+  <div class="side foe" id="foe-side">
+    <div class="portrait">♞</div>
+    <div class="plate">
+      <div class="name">The Ash Warden</div>
+      <div class="title-sub">Keeper of Cinders, Warden of the Ashen Court</div>
+      <div class="bar"><i id="foe-hp-fill"></i><b id="foe-hp-text"></b></div>
+      <div class="stats">
+        <span class="shield" id="foe-shield"></span>
+        <span id="foe-deck"></span>
+      </div>
+    </div>
+    <div class="hand foe-hand" id="foe-hand"></div>
+  </div>
+
+  <div id="mid">
+    <div id="log"></div>
+    <div id="round"></div>
+    <button id="endturn">End Turn ⏎</button>
+  </div>
+
+  <div class="hand you-hand" id="you-hand"></div>
+
+  <div class="side you" id="you-side">
+    <div class="portrait">♜</div>
+    <div class="plate">
+      <div class="name">The Ember Knight</div>
+      <div class="title-sub">Last flame of the fallen court — that is you</div>
+      <div class="bar"><i id="you-hp-fill"></i><b id="you-hp-text"></b></div>
+      <div class="stats">
+        <span class="energy" id="you-energy"></span>
+        <span class="shield" id="you-shield"></span>
+        <span id="you-deck"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">Click a card or press 1–7 to play it · Space ends your turn · R restarts the duel</div>
+
+  <div class="overlay" id="title-screen">
+    <div>
+      <h1>Emberfall</h1>
+      <h2>Duel of the Ashen Court</h2>
+      <p>The Ash Warden has taken the court and banked every hearth to grey.
+         You carry the last ember. Outplay him card by card, or watch it go out.</p>
+      <p class="rules">30 life each · 30-card decks · energy grows 3 → 6 ·
+         ♠♣ strikes wound, ♦ guards shield, ♥ mends heal, ✦ arcana bends the rules.
+         An empty deck burns: 2 fatigue per draw, so every duel ends.</p>
+      <button class="big-btn" id="start-btn">Begin the Duel</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="end-screen">
+    <div>
+      <h1 id="end-title">Victory</h1>
+      <h2 id="end-sub">The ember endures</h2>
+      <p id="end-stats"></p>
+      <button class="big-btn" id="again-btn">Duel Again (R)</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* Emberfall — Duel of the Ashen Court.
+   A complete, original, offline card duel: one human vs the Ash Warden AI.
+   Pure logic below (state, decks, effects, AI) is kept separate from the
+   DOM rendering so the #test self-check can run 200 AI-vs-AI games. */
+
+// ---- seeded RNG (mulberry32) so demo states and tests are reproducible
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---- the 12 original cards: cost, power, suit, and effect text.
+// kind: strike (damage), guard (shield), mend (heal), arcane (mixed).
+const CARD_POOL = [
+  { id: "spark",    name: "Ember Spark",   suit: "♠", kind: "strike", cost: 1, power: 3, copies: 4,
+    text: "Deal 3 damage." },
+  { id: "lance",    name: "Cinder Lance",  suit: "♠", kind: "strike", cost: 2, power: 5, copies: 4,
+    text: "Deal 5 damage." },
+  { id: "brand",    name: "Ashen Brand",   suit: "♣", kind: "strike", cost: 3, power: 7, copies: 3,
+    text: "Deal 7 damage." },
+  { id: "nova",     name: "Nova Heart",    suit: "✦", kind: "arcane", cost: 4, power: 8, copies: 2,
+    text: "Deal 8 damage and heal 8." , heal: 8 },
+  { id: "aegis",    name: "Hearth Aegis",  suit: "♦", kind: "guard",  cost: 1, power: 4, copies: 4,
+    text: "Gain 4 Shield." },
+  { id: "bastion",  name: "Court Bastion", suit: "♦", kind: "guard",  cost: 2, power: 7, copies: 3,
+    text: "Gain 7 Shield." },
+  { id: "wall",     name: "Wall of Coals", suit: "♦", kind: "guard",  cost: 3, power: 10, copies: 2,
+    text: "Gain 10 Shield." },
+  { id: "kindle",   name: "Kindle",        suit: "♥", kind: "mend",   cost: 1, power: 4, copies: 3,
+    text: "Heal 4 life." },
+  { id: "renewal",  name: "Renewal",       suit: "♥", kind: "mend",   cost: 2, power: 7, copies: 2,
+    text: "Heal 7 life." },
+  { id: "phoenix",  name: "Phoenix Oath",  suit: "✦", kind: "arcane", cost: 3, power: 5, copies: 1,
+    text: "Heal 5 and draw 2 cards.", heal: 5, draw: 2 },
+  { id: "gambit",   name: "Smuggler's Gambit", suit: "♣", kind: "strike", cost: 2, power: 4, copies: 1,
+    text: "Deal 4 damage and draw a card.", draw: 1 },
+  { id: "pyre",     name: "Funeral Pyre",  suit: "✦", kind: "arcane", cost: 5, power: 11, copies: 1,
+    text: "Deal 11 damage. The court holds its breath." },
+]; // copies sum to 30
+
+const MAX_LIFE = 30, HAND_LIMIT = 7, START_HAND = 5;
+
+function buildDeck(rng) {
+  const deck = [];
+  for (const card of CARD_POOL)
+    for (let i = 0; i < card.copies; i++) deck.push(card);
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function newFighter(name, rng) {
+  return {
+    name, life: MAX_LIFE, shield: 0,
+    deck: buildDeck(rng), hand: [], discard: [],
+    energy: 0, maxEnergy: 3, fatigue: 0, played: 0,
+  };
+}
+
+function newGame(seed) {
+  const rng = mulberry32(seed);
+  const game = {
+    rng, round: 1, turn: "you", over: false, winner: null,
+    you: newFighter("The Ember Knight", rng),
+    foe: newFighter("The Ash Warden", rng),
+    log: "The Warden inclines his grey head. “Show me your ember.”",
+  };
+  for (let i = 0; i < START_HAND; i++) { drawCard(game, game.you); drawCard(game, game.foe); }
+  startTurn(game, game.you);
+  return game;
+}
+
+function drawCard(game, who) {
+  if (game.over) return;
+  if (who.deck.length === 0) {
+    who.fatigue += 1;
+    hurt(game, who, 2, "fatigue");
+    return;
+  }
+  const card = who.deck.pop();
+  if (who.hand.length < HAND_LIMIT) who.hand.push(card);
+  else who.discard.push(card); // burned: hand is full
+}
+
+function hurt(game, who, amount, why) {
+  let left = amount;
+  const absorbed = Math.min(who.shield, left);
+  who.shield -= absorbed; left -= absorbed;
+  who.life -= left;
+  if (who.life <= 0 && !game.over) {
+    game.over = true;
+    game.winner = who === game.you ? "foe" : "you";
+  }
+  return { absorbed, dealt: left, why };
+}
+
+function startTurn(game, who) {
+  who.maxEnergy = Math.min(6, 2 + game.round); // round 1 → 3, capped at 6
+  who.energy = who.maxEnergy;
+  if (!(game.round === 1 && who === game.you)) drawCard(game, who);
+}
+
+function playCard(game, who, index) {
+  const foe = who === game.you ? game.foe : game.you;
+  const card = who.hand[index];
+  if (!card || game.over || card.cost > who.energy) return null;
+  who.hand.splice(index, 1);
+  who.discard.push(card);
+  who.energy -= card.cost;
+  who.played += 1;
+  const events = [];
+  if (card.kind === "strike" || card.kind === "arcane") {
+    if (card.power > 0 && card.id !== "phoenix")
+      events.push({ type: "damage", target: foe, ...hurt(game, foe, card.power, card.name) });
+  }
+  if (card.kind === "guard") {
+    who.shield += card.power;
+    events.push({ type: "shield", target: who, amount: card.power });
+  }
+  const heal = card.kind === "mend" ? card.power : (card.heal || 0);
+  if (heal > 0) {
+    const before = who.life;
+    who.life = Math.min(MAX_LIFE, who.life + heal);
+    events.push({ type: "heal", target: who, amount: who.life - before });
+  }
+  for (let i = 0; i < (card.draw || 0); i++) drawCard(game, who);
+  return { card, events };
+}
+
+// ---- the Ash Warden's brain: lethal first, then survival, then value,
+// with a little seeded jitter so no two duels run the same.
+function cardScore(game, who, card) {
+  const foe = who === game.you ? game.foe : game.you;
+  const jitter = game.rng() * 0.9;
+  if (card.kind === "strike" || (card.kind === "arcane" && card.id !== "phoenix")) {
+    if (card.power >= foe.life + foe.shield) return 1000 + card.power; // lethal
+    return card.power * 1.15 - card.cost * 0.4 + jitter;
+  }
+  if (card.kind === "guard") {
+    const threatened = who.life <= 14 || foe.hand.length >= 5;
+    return (threatened ? card.power * 0.95 : card.power * 0.45) - card.cost * 0.3 + jitter;
+  }
+  const heal = card.kind === "mend" ? card.power : (card.heal || 0);
+  const missing = MAX_LIFE - who.life;
+  if (heal > 0) {
+    if (missing <= 1) return -5; // never waste a mend at full life
+    return Math.min(heal, missing) * (who.life <= 12 ? 1.25 : 0.8) + (card.draw || 0) * 1.6 + jitter;
+  }
+  return jitter;
+}
+
+function aiTakeTurn(game, who, onPlay) {
+  let guard = 0;
+  while (!game.over && guard++ < 12) {
+    let best = -1, bestScore = 0.6; // pass rather than play a dud
+    who.hand.forEach((card, i) => {
+      if (card.cost > who.energy) return;
+      const s = cardScore(game, who, card);
+      if (s > bestScore) { bestScore = s; best = i; }
+    });
+    if (best < 0) break;
+    const result = playCard(game, who, best);
+    if (onPlay && result) onPlay(result);
+  }
+}
+</script>
+<script>
+"use strict";
+/* Rendering and input. The logic above never touches the DOM; everything
+   here reads the game state and paints it. */
+const $ = (id) => document.getElementById(id);
+let game = newGame((Math.random() * 2 ** 31) | 0);
+let busy = false; // true while the Warden is taking his turn
+
+function fanTransform(i, n, spread) {
+  const mid = (n - 1) / 2;
+  const rot = (i - mid) * spread;
+  const lift = Math.abs(i - mid) * Math.abs(i - mid) * 2.2;
+  return `rotate(${rot}deg) translateY(${lift}px)`;
+}
+
+function cardEl(card, index, playable) {
+  const el = document.createElement("div");
+  el.className = `card suit-${card.kind}` + (playable ? " playable" : " unplayable");
+  el.style.transform = fanTransform(index, game.you.hand.length, 4.2);
+  el.innerHTML =
+    `<div class="cost">${card.cost}</div><div class="power">${card.power}</div>` +
+    `<div class="suit">${card.suit}</div><div class="cname">${card.name}</div>` +
+    `<div class="ctext">${card.text}</div><div class="key">${index + 1}</div>`;
+  el.title = `${card.name} — ${card.text}`;
+  if (playable) el.addEventListener("click", () => humanPlay(index));
+  return el;
+}
+
+function render() {
+  const { you, foe } = game;
+  $("foe-hp-fill").style.width = Math.max(0, foe.life / MAX_LIFE * 100) + "%";
+  $("you-hp-fill").style.width = Math.max(0, you.life / MAX_LIFE * 100) + "%";
+  $("foe-hp-text").textContent = `♥ ${Math.max(0, foe.life)} / ${MAX_LIFE}`;
+  $("you-hp-text").textContent = `♥ ${Math.max(0, you.life)} / ${MAX_LIFE}`;
+  $("foe-shield").textContent = foe.shield > 0 ? `♦ Shield ${foe.shield}` : "";
+  $("you-shield").textContent = you.shield > 0 ? `♦ Shield ${you.shield}` : "";
+  $("foe-deck").textContent = `Deck ${foe.deck.length} · Hand ${foe.hand.length}`;
+  $("you-deck").textContent = `Deck ${you.deck.length}`;
+  $("you-energy").textContent =
+    "Energy " + "◆".repeat(you.energy) + "◇".repeat(Math.max(0, you.maxEnergy - you.energy)) +
+    ` ${you.energy}/${you.maxEnergy}`;
+  $("round").textContent = `Round ${game.round}`;
+  $("log").textContent = game.log;
+
+  const foeHand = $("foe-hand");
+  foeHand.innerHTML = "";
+  foe.hand.forEach((_, i) => {
+    const back = document.createElement("div");
+    back.className = "card back";
+    back.textContent = "♞";
+    back.style.transform = fanTransform(i, foe.hand.length, -3.4);
+    foeHand.appendChild(back);
+  });
+
+  const youHand = $("you-hand");
+  youHand.innerHTML = "";
+  you.hand.forEach((card, i) => {
+    const playable = !busy && !game.over && game.turn === "you" && card.cost <= you.energy;
+    youHand.appendChild(cardEl(card, i, playable));
+  });
+
+  $("endturn").disabled = busy || game.over || game.turn !== "you";
+  if (game.over) showEnd();
+}
+
+function floatNum(sideId, text, color) {
+  const side = $(sideId);
+  const el = document.createElement("div");
+  el.className = "float-num";
+  el.textContent = text;
+  el.style.color = color;
+  el.style.left = "46%";
+  el.style.top = sideId === "foe-side" ? "16%" : "66%";
+  $("table").appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+function describe(who, result) {
+  const parts = result.events.map((e) => {
+    if (e.type === "damage")
+      return e.dealt > 0 ? `${e.dealt} damage${e.absorbed ? ` (${e.absorbed} shielded)` : ""}`
+                         : `all ${e.absorbed} shielded`;
+    if (e.type === "shield") return `+${e.amount} Shield`;
+    if (e.type === "heal") return `heals ${e.amount}`;
+    return "";
+  }).filter(Boolean);
+  return `${who.name} plays ${result.card.name}${parts.length ? " — " + parts.join(", ") : ""}.`;
+}
+
+function announce(who, result) {
+  game.log = describe(who, result);
+  for (const e of result.events) {
+    const side = e.target === game.foe ? "foe-side" : "you-side";
+    if (e.type === "damage" && e.dealt > 0) {
+      floatNum(side, `-${e.dealt}`, "#ff7a4d");
+      $(side).classList.remove("shake"); void $(side).offsetWidth;
+      $(side).classList.add("shake");
+    }
+    if (e.type === "heal" && e.amount > 0) floatNum(side, `+${e.amount}`, "#8fe388");
+    if (e.type === "shield") floatNum(side, `♦+${e.amount}`, "#9fd8e8");
+  }
+}
+
+function humanPlay(index) {
+  if (busy || game.over || game.turn !== "you") return;
+  const result = playCard(game, game.you, index);
+  if (!result) return;
+  announce(game.you, result);
+  render();
+}
+
+function endTurn() {
+  if (busy || game.over || game.turn !== "you") return;
+  busy = true;
+  game.turn = "foe";
+  game.log = "The Warden studies the ashes, then moves.";
+  render();
+  setTimeout(() => {
+    startTurn(game, game.foe);
+    const plays = [];
+    aiTakeTurn(game, game.foe, (r) => plays.push(r));
+    plays.forEach((r, i) => setTimeout(() => { announce(game.foe, r); render(); }, i * 620));
+    setTimeout(() => {
+      busy = false;
+      if (!game.over) {
+        game.round += 1;
+        game.turn = "you";
+        startTurn(game, game.you);
+        if (!plays.length) game.log = "The Warden passes, watching. Your move, Ember Knight.";
+        else if (!game.over) game.log += " Your move.";
+      }
+      render();
+    }, plays.length * 620 + 350);
+  }, 550);
+}
+
+function showEnd() {
+  const won = game.winner === "you";
+  $("end-title").textContent = won ? "Victory" : "The Ember Fades";
+  $("end-sub").textContent = won ? "The court relights its hearths" : "The Ash Warden keeps his court";
+  $("end-stats").textContent =
+    `${game.round} rounds · your life ${Math.max(0, game.you.life)} · Warden's life ${Math.max(0, game.foe.life)} · ` +
+    `cards played: you ${game.you.played}, Warden ${game.foe.played}.`;
+  $("end-screen").classList.add("show");
+}
+
+function restart(seed) {
+  game = newGame(seed ?? ((Math.random() * 2 ** 31) | 0));
+  busy = false;
+  $("end-screen").classList.remove("show");
+  $("title-screen").classList.remove("show");
+  render();
+}
+
+$("endturn").addEventListener("click", endTurn);
+$("start-btn").addEventListener("click", () => restart());
+$("again-btn").addEventListener("click", () => restart());
+document.addEventListener("keydown", (e) => {
+  if (e.key >= "1" && e.key <= "7") humanPlay(Number(e.key) - 1);
+  else if (e.key === " " || e.key === "Enter") { e.preventDefault(); endTurn(); }
+  else if (e.key === "r" || e.key === "R") restart();
+});
+
+// ---- reproducible demo states for screenshots and QA:
+// #title (title screen), #play (seeded mid-match), #win, #lose,
+// #test (200 AI-vs-AI games, result written into the page).
+function demoState(hash) {
+  if (hash === "#title") {
+    restart(20261218);
+    $("title-screen").classList.add("show");
+  } else if (hash === "#play") {
+    restart(424242);
+    // Play three full rounds with the AI on both sides for a lively table.
+    for (let r = 0; r < 3 && !game.over; r++) {
+      aiTakeTurn(game, game.you);
+      startTurn(game, game.foe);
+      aiTakeTurn(game, game.foe);
+      game.round += 1;
+      startTurn(game, game.you);
+    }
+    while (game.you.hand.length < 6 && game.you.deck.length) drawCard(game, game.you);
+    while (game.foe.hand.length < 5 && game.foe.deck.length) drawCard(game, game.foe);
+    game.you.shield = Math.max(game.you.shield, 4);
+    game.foe.shield = Math.max(game.foe.shield, 5);
+    game.log = "Round 4. The Warden's shield is up — burn through it, or build your own.";
+    render();
+  } else if (hash === "#win" || hash === "#lose") {
+    restart(777);
+    game.round = 9;
+    game.you.played = 17; game.foe.played = 16;
+    if (hash === "#win") { game.foe.life = 0; game.you.life = 12; game.winner = "you"; }
+    else { game.you.life = 0; game.foe.life = 9; game.winner = "foe"; }
+    game.over = true;
+    render();
+  } else if (hash === "#test") {
+    let wins = 0, deadlocks = 0, rounds = 0;
+    for (let s = 0; s < 200; s++) {
+      const g = newGame(1000 + s);
+      let guard = 0;
+      while (!g.over && guard++ < 200) {
+        aiTakeTurn(g, g.you);
+        if (g.over) break;
+        startTurn(g, g.foe);
+        aiTakeTurn(g, g.foe);
+        if (g.over) break;
+        g.round += 1;
+        startTurn(g, g.you);
+      }
+      if (!g.over) deadlocks++;
+      else if (g.winner === "you") wins++;
+      rounds += g.round;
+    }
+    const msg = `SELF-TEST: 200 games, first player wins ${wins}, deadlocks ${deadlocks}, avg rounds ${(rounds / 200).toFixed(1)}`;
+    document.title = msg;
+    restart(1);
+    game.log = msg;
+    render();
+  } else {
+    $("title-screen").classList.add("show");
+    render();
+  }
+}
+demoState(location.hash);
+</script>
+</body>
+</html>
